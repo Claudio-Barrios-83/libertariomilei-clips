@@ -105,3 +105,32 @@ def test_empty_subscribe_cta_rejected():
                 "subscribe_cta": "   ",
             }
         )
+
+
+def test_cookies_file_and_default_tts():
+    spec = job_spec_from_dict(
+        {
+            "youtube_url": "https://youtu.be/x",
+            "start": 0,
+            "end": 5,
+            "headline": ["Hola"],
+            "cookies_file": "/tmp/yt-cookies.txt",
+        }
+    )
+    assert spec.cookies_file == "/tmp/yt-cookies.txt"
+    assert spec.tts.provider == "edge_tts"
+    assert spec.tts.fallback_to_edge is True
+    assert spec.tts.language == "es"
+
+
+def test_unknown_tts_field_rejected():
+    with pytest.raises(ValueError, match="Campos desconocidos en tts"):
+        job_spec_from_dict(
+            {
+                "youtube_url": "https://youtu.be/x",
+                "start": 0,
+                "end": 5,
+                "headline": ["Hola"],
+                "tts": {"provider": "edge_tts", "api_key": "nope"},
+            }
+        )

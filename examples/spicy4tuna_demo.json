@@ -13,6 +13,11 @@
   "subscribe_cta": "SUSCRIBITE",
   "voice": "es-AR-TomasNeural",
   "voice_rate": "+8%",
+  "tts": {
+    "provider": "edge_tts",
+    "language": "es",
+    "fallback_to_edge": true
+  },
   "reactions": [
     {
       "at": 3.5,

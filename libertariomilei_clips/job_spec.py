@@ -7,6 +7,8 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+from .tts import TTSSettings, VALID_TTS_PROVIDERS
+
 
 VALID_FORMATS = {"vertical", "horizontal", "both"}
 VALID_REACTIONS = {"idle", "talk", "shock", "angry"}
@@ -51,6 +53,8 @@ class JobSpec:
     subscribe_cta: str = DEFAULT_SUBSCRIBE_CTA
     output_basename: str | None = None
     avatar_dir: str = "assets/kuka"
+    cookies_file: str | None = None
+    tts: TTSSettings = field(default_factory=TTSSettings)
 
     def __post_init__(self) -> None:
         if not self.youtube_url:
@@ -79,6 +83,10 @@ class JobSpec:
             )
         if self.intro_text is None:
             self.intro_text = f"Mirá esto. En {self.brand} te lo contamos sin filtro."
+        if isinstance(self.tts, dict):
+            self.tts = _coerce_tts(self.tts)
+        elif not isinstance(self.tts, TTSSettings):
+            raise ValueError("tts debe ser un objeto")
 
     @property
     def duration(self) -> float:
@@ -129,6 +137,23 @@ def _coerce_reactions(raw: Any) -> list[ReactionCue]:
     return cues
 
 
+def _coerce_tts(raw: Any) -> TTSSettings:
+    if raw is None:
+        return TTSSettings()
+    if isinstance(raw, TTSSettings):
+        return raw
+    if not isinstance(raw, dict):
+        raise ValueError("tts debe ser un objeto")
+    known = {f.name for f in fields(TTSSettings)}
+    unknown = set(raw) - known
+    if unknown:
+        raise ValueError(f"Campos desconocidos en tts: {sorted(unknown)}")
+    payload = dict(raw)
+    if "fallback_to_edge" in payload:
+        payload["fallback_to_edge"] = bool(payload["fallback_to_edge"])
+    return TTSSettings(**payload)
+
+
 def job_spec_from_dict(data: dict[str, Any]) -> JobSpec:
     known = {f.name for f in fields(JobSpec)}
     unknown = set(data) - known
@@ -136,6 +161,7 @@ def job_spec_from_dict(data: dict[str, Any]) -> JobSpec:
         raise ValueError(f"Campos desconocidos en el job: {sorted(unknown)}")
     payload = dict(data)
     payload["reactions"] = _coerce_reactions(payload.get("reactions"))
+    payload["tts"] = _coerce_tts(payload.get("tts"))
     return JobSpec(**payload)
 
 
@@ -151,3 +177,20 @@ def load_job_spec(path: Path | str) -> JobSpec:
 def validate_job_file(path: Path | str) -> JobSpec:
     """Carga y valida; útil para tests y dry-run del CLI."""
     return load_job_spec(path)
+
+
+# Re-export for callers that inspect providers via job_spec
+__all__ = [
+    "DEFAULT_OUTRO_TEMPLATE",
+    "DEFAULT_SUBSCRIBE_CTA",
+    "JobSpec",
+    "ReactionCue",
+    "TTSSettings",
+    "VALID_FORMATS",
+    "VALID_REACTIONS",
+    "VALID_TTS_PROVIDERS",
+    "job_spec_from_dict",
+    "load_job_spec",
+    "parse_timestamp",
+    "validate_job_file",
+]
