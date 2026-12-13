@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import argparse
 import logging
-import sys
 from pathlib import Path
 
 from . import __version__
 from .avatar import slice_chroma_sheet
 from .job_spec import load_job_spec
-from .pipeline import run_job, run_job_file
+from .pipeline import run_job
 from .thumbnail import generate_thumbnail
+from .tts import TTSSettings, VALID_TTS_PROVIDERS
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,7 +34,35 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument(
         "--dry-run",
         action="store_true",
-        help="Prepara assets/comandos sin descargar YouTube ni llamar edge-tts",
+        help="Prepara assets/comandos sin descargar YouTube ni llamar TTS",
+    )
+    run_p.add_argument(
+        "--cookies-file",
+        type=Path,
+        default=None,
+        help="Cookies Netscape para yt-dlp (también: job.cookies_file o YT_COOKIES_FILE)",
+    )
+    run_p.add_argument(
+        "--tts-provider",
+        choices=sorted(VALID_TTS_PROVIDERS),
+        default=None,
+        help='Proveedor TTS: "xtts" (Coqui, open-source) o "edge_tts" (default ligero)',
+    )
+    run_p.add_argument(
+        "--voice-sample",
+        type=Path,
+        default=None,
+        help="Clip de referencia (.ogg/.wav, 30–60s) para clonación XTTS",
+    )
+    run_p.add_argument(
+        "--tts-language",
+        default=None,
+        help='Idioma XTTS (default "es")',
+    )
+    run_p.add_argument(
+        "--no-tts-fallback",
+        action="store_true",
+        help="No caer a edge_tts si XTTS no está disponible",
     )
 
     val_p = sub.add_parser("validate", help="Validar un job JSON")
@@ -56,6 +84,31 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _apply_run_overrides(spec, args) -> None:
+    """Aplica flags CLI encima del JobSpec cargado."""
+    if args.cookies_file is not None:
+        spec.cookies_file = str(args.cookies_file)
+
+    tts = spec.tts if isinstance(spec.tts, TTSSettings) else TTSSettings()
+    changed = False
+    if args.tts_provider is not None:
+        tts.provider = args.tts_provider
+        changed = True
+    if args.voice_sample is not None:
+        tts.voice_sample_path = str(args.voice_sample)
+        changed = True
+    if args.tts_language is not None:
+        tts.language = args.tts_language
+        changed = True
+    if args.no_tts_fallback:
+        tts.fallback_to_edge = False
+        changed = True
+    if changed:
+        # Re-validar provider / language
+        tts.__post_init__()
+        spec.tts = tts
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -69,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"OK: {args.job}")
         print(f"  brand={spec.brand} format={spec.format}")
         print(f"  subscribe_cta={spec.subscribe_cta}")
+        print(f"  tts.provider={spec.tts.provider}")
+        print(f"  cookies_file={spec.cookies_file}")
         print(f"  outro_text={spec.outro_text}")
         return 0
 
@@ -101,8 +156,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "run":
-        results = run_job_file(
-            args.job,
+        spec = load_job_spec(args.job)
+        _apply_run_overrides(spec, args)
+        results = run_job(
+            spec,
             work_dir=args.work_dir,
             output_dir=args.output_dir,
             dry_run=args.dry_run,

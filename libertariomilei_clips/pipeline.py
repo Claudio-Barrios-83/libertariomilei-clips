@@ -57,6 +57,7 @@ def run_job(
             spec.end_sec,
             job_dir,
             basename="source",
+            cookies_file=spec.cookies_file,
         )
         video_path = dl.video_path
         subtitles_path = dl.subtitles_path
@@ -74,8 +75,22 @@ def run_job(
         _make_silent_audio(intro_audio, 2.5)
         _make_silent_audio(outro_audio, 3.5)
     else:
-        synthesize_speech(intro_text, intro_audio, voice=spec.voice, rate=spec.voice_rate)
-        synthesize_speech(outro_text, outro_audio, voice=spec.voice, rate=spec.voice_rate)
+        synthesize_speech(
+            intro_text,
+            intro_audio,
+            voice=spec.voice,
+            rate=spec.voice_rate,
+            settings=spec.tts,
+            work_dir=job_dir,
+        )
+        synthesize_speech(
+            outro_text,
+            outro_audio,
+            voice=spec.voice,
+            rate=spec.voice_rate,
+            settings=spec.tts,
+            work_dir=job_dir,
+        )
 
     intro_wav = ensure_wav_from_audio(intro_audio, job_dir / "intro.wav")
     outro_wav = ensure_wav_from_audio(outro_audio, job_dir / "outro.wav")

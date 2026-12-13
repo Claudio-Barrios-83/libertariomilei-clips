@@ -1,0 +1,42 @@
+{
+  "youtube_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "start": "0:12",
+  "end": "0:42",
+  "brand": "LibertarioMilei",
+  "format": "both",
+  "headline": [
+    "DEL 211% AL 33%",
+    "DE INFLACIÓN"
+  ],
+  "intro_text": "Mirá esto. Mientras algunos lloran socialismo, los números de inflación se derrumban.",
+  "outro_text": "Si te gustó este clip, suscribite al canal LibertarioMilei y activá la campanita. ¡Nos vemos en el próximo video!",
+  "subscribe_cta": "SUSCRIBITE",
+  "voice": "es-AR-TomasNeural",
+  "voice_rate": "+8%",
+  "tts": {
+    "provider": "xtts",
+    "voice_sample_path": "voices/mi_voz.ogg",
+    "language": "es",
+    "fallback_to_edge": true
+  },
+  "reactions": [
+    {
+      "at": 3.5,
+      "expression": "shock",
+      "bubble": "¡NO PUEDE SER!",
+      "duration": 2.2
+    },
+    {
+      "at": 12.0,
+      "expression": "angry",
+      "bubble": "¡BASTA DE CURROS!",
+      "duration": 2.0
+    }
+  ],
+  "subtitles": {
+    "source": "auto"
+  },
+  "generate_thumbnail": true,
+  "output_basename": "spicy4tuna_xtts",
+  "avatar_dir": "assets/kuka"
+}

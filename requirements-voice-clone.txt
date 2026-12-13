@@ -1,0 +1,12 @@
+# Dependencias opcionales para clonación de voz 100% open-source (Coqui XTTS-v2).
+# No las instales en CI básico: descargan pesos multi-GB y requieren torch.
+#
+#   pip install -r requirements.txt
+#   pip install -r requirements-voice-clone.txt
+#
+# Luego en el job JSON:
+#   "tts": { "provider": "xtts", "voice_sample_path": "voices/mi_voz.ogg", "language": "es" }
+
+-r requirements.txt
+coqui-tts>=0.24.0
+torch>=2.1.0

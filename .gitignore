@@ -37,3 +37,7 @@ tmp/
 .env
 .env.*
 *.log
+
+# YouTube / browser cookies (nunca commitear)
+*cookies*.txt
+*.cookies
