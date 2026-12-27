@@ -3,27 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
 from .brand import Brand
+from .fonts import headline_font
 
 
-def _load_font(size: int, bold: bool = True) -> ImageFont.ImageFont:
-    candidates = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
-    ]
-    if not bold:
-        candidates = [
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        ] + candidates
-    for path in candidates:
-        if Path(path).exists():
-            return ImageFont.truetype(path, size=size)
-    return ImageFont.load_default()
+def _load_font(size: int) -> ImageFont.ImageFont:
+    return headline_font(size)
 
 
 def render_subscribe_badge(
@@ -46,7 +35,7 @@ def render_subscribe_badge(
         width=4,
     )
 
-    font = _load_font(max(36, height // 2 - 10))
+    font = _load_font(max(40, int(height * 0.58)))
     label = text.strip().upper() or "SUSCRIBITE"
     # Iconos simples dibujados (campana + flecha) para no depender de emoji fonts.
     bell_x = 48
@@ -69,8 +58,8 @@ def render_subscribe_badge(
 
     bbox = draw.textbbox((0, 0), label, font=font)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    tx = (width - tw) // 2
-    ty = (height - th) // 2 - 4
+    tx = (width - tw) // 2 - bbox[0]
+    ty = (height - th) // 2 - bbox[1]
     draw.text((tx, ty), label, font=font, fill=brand.black)
     return img
 
@@ -88,10 +77,18 @@ def save_subscribe_badge(
     return path
 
 
-def outro_overlay_geometry(fmt: str) -> dict[str, int]:
+def outro_overlay_geometry(fmt: str, layout: Any | None = None) -> dict[str, int]:
     """Posición del badge CTA según formato de salida."""
     if fmt == "vertical":
-        # Centrado bajo el marco de video / zona de subtítulos, bien visible.
+        if layout is not None:
+            # Centrado sobre la franja de video (congelada durante el outro).
+            w, h = 720, 140
+            return {
+                "x": (layout.width - w) // 2,
+                "y": layout.video_y + (layout.video_h - h) // 2,
+                "w": w,
+                "h": h,
+            }
         return {"x": 180, "y": 1580, "w": 720, "h": 140}
     # horizontal 16:9
     return {"x": 560, "y": 900, "w": 800, "h": 120}
