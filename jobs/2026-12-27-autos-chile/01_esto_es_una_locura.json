@@ -1,0 +1,46 @@
+{
+  "source_path": "input/autos_chile_argentino.mp4",
+  "segments": [
+    [
+      "0:02.3",
+      "0:32.6"
+    ]
+  ],
+  "source_credit": "video viral en redes",
+  "video_focus_y": 0.4,
+  "video_band_h": 820,
+  "outro_freeze_at": 17.45,
+  "brand": "LibertarioMilei",
+  "format": "vertical",
+  "headline": [
+    "«ESTO ES UNA LOCURA»",
+    "ARGENTINO VE PRECIOS",
+    "DE AUTOS EN CHILE"
+  ],
+  "intro_text": "Mirá la cara de este *argentino* cuando ve lo que sale un auto en *Chile*.",
+  "outro_text": "Décadas de *proteccionismo y socialismo* nos hicieron pagar el doble por todo. Suscribite a *Libertario Milei* y activá la campanita.",
+  "voice": "es-AR-TomasNeural",
+  "voice_rate": "+8%",
+  "reactions": [
+    {
+      "at": 7.1,
+      "expression": "shock",
+      "bubble": "EL KUKA NO LO PUEDE CREER",
+      "duration": 2.5
+    },
+    {
+      "at": 23.8,
+      "expression": "angry",
+      "bubble": "EL KUKA DEFIENDE EL IMPUESTAZO",
+      "duration": 3.0
+    }
+  ],
+  "subtitles": {
+    "source": "file",
+    "path": "01_esto_es_una_locura.vtt",
+    "timing": "source"
+  },
+  "generate_thumbnail": false,
+  "output_basename": "autos_chile_01_esto_es_una_locura",
+  "avatar_dir": "assets/kuka"
+}

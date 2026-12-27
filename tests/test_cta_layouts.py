@@ -21,12 +21,18 @@ def test_outro_plate_contains_yellow_cta_pixels():
             subscribe_text="SUSCRIBITE",
         )
         assert plate.size == (layout.width, layout.height)
-        arr = np.asarray(plate)
-        # Debe haber píxeles amarillos del badge CTA (R≈255 G≈255 B≈0)
+        arr = np.asarray(plate).astype(int)
+        # Píxeles amarillos de marca dentro de la zona del badge CTA (no bordes ni titular)
+        r, g, b = (int(brand.yellow[i : i + 2], 16) for i in (1, 3, 5))
+        if fmt == "vertical":
+            y0 = layout.video_y + (layout.video_h - 140) // 2
+            region = arr[y0 : y0 + 140, 180:900]
+        else:
+            region = arr[920:1040, 560:1360]
         yellow = (
-            (arr[:, :, 0] > 240)
-            & (arr[:, :, 1] > 240)
-            & (arr[:, :, 2] < 40)
-            & (arr[:, :, 3] > 200)
+            (abs(region[:, :, 0] - r) < 12)
+            & (abs(region[:, :, 1] - g) < 12)
+            & (abs(region[:, :, 2] - b) < 12)
+            & (region[:, :, 3] > 200)
         )
         assert yellow.sum() > 1000, f"Falta CTA amarillo en {fmt}"

@@ -159,6 +159,68 @@ def download_segment(
     return DownloadResult(video_path=video_path, info=info, subtitles_path=subs)
 
 
+def build_cut_command(
+    source: Path | str,
+    segments: list[tuple[float, float]],
+    out_path: Path | str,
+    fps: int = 30,
+) -> list[str]:
+    """ffmpeg: recorta uno o varios tramos [inicio, fin] y los une (re-encode exacto)."""
+    if not segments:
+        raise ValueError("segments vacío")
+    parts: list[str] = []
+    for i, (start, end) in enumerate(segments):
+        parts.append(
+            f"[0:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS,fps={fps}[v{i}]"
+        )
+        parts.append(
+            f"[0:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS,"
+            f"aresample=48000[a{i}]"
+        )
+    joined = "".join(f"[v{i}][a{i}]" for i in range(len(segments)))
+    parts.append(f"{joined}concat=n={len(segments)}:v=1:a=1[v][a]")
+    return [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(source),
+        "-filter_complex",
+        ";".join(parts),
+        "-map",
+        "[v]",
+        "-map",
+        "[a]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "16",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        str(out_path),
+    ]
+
+
+def cut_local_segments(
+    source: Path | str,
+    segments: list[tuple[float, float]],
+    out_dir: Path | str,
+    basename: str = "source",
+) -> DownloadResult:
+    """Equivalente local de download_segment para un video propio (sin YouTube)."""
+    source = Path(source)
+    if not source.is_file():
+        raise FileNotFoundError(f"source_path no encontrado: {source}")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    video_path = out_dir / f"{basename}.mp4"
+    _run(build_cut_command(source, segments, video_path))
+    return DownloadResult(video_path=video_path, info={"source_path": str(source)})
+
+
 def _find_subtitles(out_dir: Path, basename: str) -> Path | None:
     patterns = [
         f"{basename}*.es*.vtt",

@@ -1,0 +1,55 @@
+{
+  "source_path": "input/autos_chile_argentino.mp4",
+  "segments": [
+    [
+      "0:32.4",
+      "0:36.7"
+    ],
+    [
+      "0:41.6",
+      "1:07.3"
+    ],
+    [
+      "1:23.3",
+      "1:30.3"
+    ]
+  ],
+  "source_credit": "video viral en redes",
+  "video_focus_y": 0.42,
+  "video_band_h": 820,
+  "intro_freeze_at": 34.7,
+  "outro_freeze_at": 32.7,
+  "brand": "LibertarioMilei",
+  "format": "vertical",
+  "headline": [
+    "«ME VUELVO LOCO»",
+    "UN 0KM EN CHILE",
+    "DESDE 8 MILLONES"
+  ],
+  "intro_text": "Un argentino entra a una automotora en *Chile* y no lo puede creer.",
+  "outro_text": "Eso es lo que nos robó el *socialismo*: la libertad de elegir. Suscribite a *Libertario Milei* y activá la campanita.",
+  "voice": "es-AR-TomasNeural",
+  "voice_rate": "+8%",
+  "reactions": [
+    {
+      "at": 5.5,
+      "expression": "angry",
+      "bubble": "EL KUKA PIDE MÁS ARANCELES",
+      "duration": 2.8
+    },
+    {
+      "at": 22.8,
+      "expression": "shock",
+      "bubble": "EL KUKA NO LO PUEDE CREER",
+      "duration": 2.5
+    }
+  ],
+  "subtitles": {
+    "source": "file",
+    "path": "02_me_vuelvo_loco.vtt",
+    "timing": "source"
+  },
+  "generate_thumbnail": false,
+  "output_basename": "autos_chile_02_me_vuelvo_loco",
+  "avatar_dir": "assets/kuka"
+}

@@ -9,10 +9,11 @@ from dataclasses import dataclass
 class Brand:
     label: str
     badge_text: str
-    yellow: str = "#FFFF00"
+    yellow: str = "#FFC800"
     white: str = "#FFFFFF"
-    black: str = "#000000"
-    video_border: str = "#FFFF00"
+    black: str = "#0A0A0A"
+    video_border: str = "#FFC800"
+    credit_text: str = "#C8C8C8"
     subtitle_fill: str = "#FFFFFF"
     subtitle_stroke: str = "#000000"
     bubble_fill: str = "#FFFFFF"

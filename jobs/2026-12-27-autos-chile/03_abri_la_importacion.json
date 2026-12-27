@@ -1,0 +1,51 @@
+{
+  "source_path": "input/autos_chile_argentino.mp4",
+  "segments": [
+    [
+      "2:20.1",
+      "2:38.4"
+    ],
+    [
+      "2:56.3",
+      "3:24.4"
+    ]
+  ],
+  "source_credit": "video viral en redes",
+  "video_focus_y": 0.42,
+  "video_band_h": 820,
+  "intro_freeze_at": 3.9,
+  "outro_freeze_at": 20.75,
+  "brand": "LibertarioMilei",
+  "format": "vertical",
+  "headline": [
+    "«ABRÍ LA IMPORTACIÓN»",
+    "ARGENTINO EN CHILE",
+    "VE 0KM A US$8.000"
+  ],
+  "intro_text": "Un argentino ve autos nuevos a *ocho mil dólares* en Chile y pide una sola cosa.",
+  "outro_text": "Abrir la economía es la salida. Suscribite a *Libertario Milei* y activá la campanita.",
+  "voice": "es-AR-TomasNeural",
+  "voice_rate": "+8%",
+  "reactions": [
+    {
+      "at": 10.6,
+      "expression": "shock",
+      "bubble": "EL KUKA NO LO PUEDE CREER",
+      "duration": 2.2
+    },
+    {
+      "at": 30.4,
+      "expression": "angry",
+      "bubble": "EL KUKA DEFIENDE EL PROTECCIONISMO",
+      "duration": 3.0
+    }
+  ],
+  "subtitles": {
+    "source": "file",
+    "path": "03_abri_la_importacion.vtt",
+    "timing": "source"
+  },
+  "generate_thumbnail": false,
+  "output_basename": "autos_chile_03_abri_la_importacion",
+  "avatar_dir": "assets/kuka"
+}

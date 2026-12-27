@@ -41,3 +41,6 @@ tmp/
 # YouTube / browser cookies (nunca commitear)
 *cookies*.txt
 *.cookies
+
+# Videos fuente locales (source_path)
+input/
