@@ -37,10 +37,20 @@ class ReactionCue:
 
 @dataclass
 class JobSpec:
-    youtube_url: str
-    start: float | str
-    end: float | str
     headline: list[str] | str
+    youtube_url: str | None = None
+    # Video local (alternativa a youtube_url), p. ej. un clip que mandaron por WhatsApp.
+    source_path: str | None = None
+    start: float | str | None = None
+    end: float | str | None = None
+    # Tramos [inicio, fin] del video original a unir con jump-cuts; reemplaza start/end.
+    segments: list[list[float | str]] | None = None
+    source_credit: str | None = None
+    video_focus_y: float = 0.5
+    video_band_h: int | None = None
+    # Segundo del clip (ya cortado) que queda congelado en intro/outro; elegí uno nítido.
+    intro_freeze_at: float | None = None
+    outro_freeze_at: float | None = None
     brand: str = "LibertarioMilei"
     format: str = "vertical"
     intro_text: str | None = None
@@ -57,14 +67,26 @@ class JobSpec:
     tts: TTSSettings = field(default_factory=TTSSettings)
 
     def __post_init__(self) -> None:
-        if not self.youtube_url:
-            raise ValueError("youtube_url es obligatorio")
+        if bool(self.youtube_url) == bool(self.source_path):
+            raise ValueError("Indicá youtube_url o source_path (uno solo)")
         if self.format not in VALID_FORMATS:
             raise ValueError(f"format debe ser uno de {sorted(VALID_FORMATS)}")
-        self.start_sec = parse_timestamp(self.start)
-        self.end_sec = parse_timestamp(self.end)
+        self.segment_list = _coerce_segments(self.segments, self.start, self.end)
+        self.start_sec = self.segment_list[0][0]
+        self.end_sec = self.segment_list[-1][1]
         if self.end_sec <= self.start_sec:
             raise ValueError("end debe ser mayor que start")
+        if not 0.0 <= float(self.video_focus_y) <= 1.0:
+            raise ValueError("video_focus_y debe estar entre 0 y 1")
+        if self.video_band_h is not None and not 300 <= int(self.video_band_h) <= 1300:
+            raise ValueError("video_band_h debe estar entre 300 y 1300")
+        for name in ("intro_freeze_at", "outro_freeze_at"):
+            value = getattr(self, name)
+            if value is not None:
+                value = parse_timestamp(value)
+                if not 0 <= value <= self.duration:
+                    raise ValueError(f"{name} debe estar dentro del clip (0–{self.duration:.1f}s)")
+                setattr(self, name, value)
         if isinstance(self.headline, str):
             self.headline_lines = [line.strip() for line in self.headline.split("\n") if line.strip()]
         else:
@@ -90,7 +112,7 @@ class JobSpec:
 
     @property
     def duration(self) -> float:
-        return self.end_sec - self.start_sec
+        return sum(end - start for start, end in self.segment_list)
 
     def formats(self) -> list[str]:
         if self.format == "both":
@@ -115,6 +137,33 @@ def parse_timestamp(value: float | int | str) -> float:
         hours, minutes, seconds = parts
         return hours * 3600 + minutes * 60 + seconds
     raise ValueError(f"timestamp inválido: {value}")
+
+
+def _coerce_segments(
+    raw: Any,
+    start: float | str | None,
+    end: float | str | None,
+) -> list[tuple[float, float]]:
+    if raw is None:
+        if start is None or end is None:
+            raise ValueError("Indicá start y end, o segments")
+        s, e = parse_timestamp(start), parse_timestamp(end)
+        if e <= s:
+            raise ValueError("end debe ser mayor que start")
+        return [(s, e)]
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("segments debe ser una lista no vacía de [inicio, fin]")
+    out: list[tuple[float, float]] = []
+    for item in raw:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError("cada segmento debe ser [inicio, fin]")
+        s, e = parse_timestamp(item[0]), parse_timestamp(item[1])
+        if e <= s:
+            raise ValueError(f"segmento inválido (fin <= inicio): {item}")
+        if out and s < out[-1][1]:
+            raise ValueError("segments deben estar ordenados y sin solaparse")
+        out.append((s, e))
+    return out
 
 
 def _coerce_reactions(raw: Any) -> list[ReactionCue]:
@@ -171,7 +220,22 @@ def load_job_spec(path: Path | str) -> JobSpec:
         data = json.load(fh)
     if not isinstance(data, dict):
         raise ValueError("El job JSON debe ser un objeto")
-    return job_spec_from_dict(data)
+    spec = job_spec_from_dict(data)
+    spec.job_dir = path.resolve().parent
+    return spec
+
+
+def resolve_job_path(spec: JobSpec, value: str | None) -> Path | None:
+    """Rutas del job: absolutas, relativas al cwd o relativas al archivo JSON."""
+    if not value:
+        return None
+    path = Path(value).expanduser()
+    if path.is_absolute() or path.exists():
+        return path
+    job_dir = getattr(spec, "job_dir", None)
+    if job_dir is not None and (job_dir / path).exists():
+        return job_dir / path
+    return path
 
 
 def validate_job_file(path: Path | str) -> JobSpec:
@@ -192,5 +256,6 @@ __all__ = [
     "job_spec_from_dict",
     "load_job_spec",
     "parse_timestamp",
+    "resolve_job_path",
     "validate_job_file",
 ]

@@ -10,12 +10,28 @@ from pathlib import Path
 from .avatar import load_avatar_set
 from .brand import resolve_brand
 from .cta import outro_overlay_geometry, save_subscribe_badge
-from .download import download_segment, probe_duration
+from .download import cut_local_segments, download_segment, probe_duration
 from .ffmpeg_build import OverlayItem, RenderPlan, build_ffmpeg_command, enable_between
-from .job_spec import JobSpec, load_job_spec
-from .layouts import compose_static_plate, get_layout, render_speech_bubble, save_plate
+from .fonts import FONTS_DIR, SUBTITLE_FONT_NAME
+from .job_spec import JobSpec, load_job_spec, resolve_job_path
+from .layouts import (
+    compose_static_plate,
+    get_layout,
+    render_kuka_label,
+    render_speech_bubble,
+    save_plate,
+)
 from .lipsync import ensure_wav_from_audio, expression_sequence, wav_rms_timeline
-from .subtitles import maybe_transcribe_with_whisper, parse_vtt, shift_cues, write_ass
+from .subtitles import (
+    map_source_cues,
+    maybe_transcribe_with_whisper,
+    parse_vtt,
+    shift_cues,
+    strip_markup,
+    text_to_cues,
+    write_ass,
+    write_channel_ass,
+)
 from .thumbnail import generate_thumbnail
 from .tts import ensure_subscribe_phrase, synthesize_speech
 
@@ -42,14 +58,17 @@ def run_job(
     avatar_paths = load_avatar_set(spec.avatar_dir)
     results: dict[str, Path] = {}
 
-    # 1) Download
+    # 1) Fuente: video local o descarga de YouTube
+    subtitles_path = None
     if dry_run:
         video_path = job_dir / "source.mp4"
         if not video_path.exists():
             # Placeholder vacío no sirve para ffmpeg; en dry_run generamos un color source.
             _make_color_source(video_path, max(1.0, spec.duration))
-        subtitles_path = None
         logger.info("dry_run: usando video placeholder %s", video_path)
+    elif spec.source_path:
+        source = resolve_job_path(spec, spec.source_path)
+        video_path = cut_local_segments(source, spec.segment_list, job_dir).video_path
     else:
         dl = download_segment(
             spec.youtube_url,
@@ -60,7 +79,13 @@ def run_job(
             cookies_file=spec.cookies_file,
         )
         video_path = dl.video_path
-        subtitles_path = dl.subtitles_path
+        if len(spec.segment_list) > 1:
+            relative = [(s - spec.start_sec, e - spec.start_sec) for s, e in spec.segment_list]
+            video_path = cut_local_segments(
+                dl.video_path, relative, job_dir, basename="source_cut"
+            ).video_path
+        else:
+            subtitles_path = dl.subtitles_path
 
     # 2) TTS intro / outro (siempre con CTA Suscribite en outro)
     intro_text = spec.intro_text or ""
@@ -76,7 +101,7 @@ def run_job(
         _make_silent_audio(outro_audio, 3.5)
     else:
         synthesize_speech(
-            intro_text,
+            strip_markup(intro_text),
             intro_audio,
             voice=spec.voice,
             rate=spec.voice_rate,
@@ -84,7 +109,7 @@ def run_job(
             work_dir=job_dir,
         )
         synthesize_speech(
-            outro_text,
+            strip_markup(outro_text),
             outro_audio,
             voice=spec.voice,
             rate=spec.voice_rate,
@@ -97,6 +122,16 @@ def run_job(
     intro_dur = probe_duration(intro_audio)
     outro_dur = probe_duration(outro_audio)
     main_dur = probe_duration(video_path)
+
+    stills: tuple[Path | None, Path | None] = (None, None)
+    if spec.intro_freeze_at is not None or spec.outro_freeze_at is not None:
+        last = max(main_dur - 0.05, 0.0)
+        intro_at = min(spec.intro_freeze_at or 0.0, last)
+        outro_at = last if spec.outro_freeze_at is None else min(spec.outro_freeze_at, last)
+        stills = (
+            _extract_frame(video_path, intro_at, job_dir / "intro_still.png"),
+            _extract_frame(video_path, outro_at, job_dir / "outro_still.png"),
+        )
 
     # 3) Lip-sync timelines
     intro_lips = expression_sequence(wav_rms_timeline(intro_wav))
@@ -112,7 +147,14 @@ def run_job(
     cues = []
     sub_cfg = spec.subtitles or {}
     source = str(sub_cfg.get("source", "auto"))
-    if subtitles_path and source in {"auto", "youtube", "vtt"}:
+    if source == "file":
+        sub_file = resolve_job_path(spec, sub_cfg.get("path"))
+        if sub_file is None:
+            raise ValueError('subtitles.source="file" requiere subtitles.path')
+        cues = parse_vtt(sub_file)
+        if sub_cfg.get("timing", "clip") == "source":
+            cues = map_source_cues(cues, spec.segment_list)
+    elif subtitles_path and source in {"auto", "youtube", "vtt"}:
         cues = parse_vtt(subtitles_path)
     elif source in {"whisper", "auto"} and not dry_run:
         vtt = maybe_transcribe_with_whisper(video_path, job_dir / "whisper.es.vtt")
@@ -120,6 +162,13 @@ def run_job(
             cues = parse_vtt(vtt)
     # Desplazar cues al timeline completo (después del intro)
     cues = shift_cues(cues, intro_dur)
+    if source != "none" and sub_cfg.get("tts", True):
+        outro_start = intro_dur + main_dur
+        cues = (
+            text_to_cues(intro_text, 0.0, intro_dur)
+            + cues
+            + text_to_cues(outro_text, outro_start, outro_start + outro_dur)
+        )
 
     # 5) Badge CTA Suscribite (asset reutilizable)
     cta_path = save_subscribe_badge(
@@ -131,8 +180,17 @@ def run_job(
 
     # 6) Render por formato
     for fmt in spec.formats():
-        layout = get_layout(fmt)
-        plate = compose_static_plate(layout, brand, spec.headline_lines, include_subscribe_cta=False)
+        if fmt == "vertical":
+            layout = get_layout(fmt, spec.headline_lines, spec.video_band_h)
+        else:
+            layout = get_layout(fmt)
+        plate = compose_static_plate(
+            layout,
+            brand,
+            spec.headline_lines,
+            include_subscribe_cta=False,
+            source_credit=spec.source_credit,
+        )
         plate_path = save_plate(job_dir / f"plate_{fmt}.png", plate)
 
         # Overlays de avatar: intro (lip-sync), main (reactions), outro (lip-sync + CTA)
@@ -180,7 +238,20 @@ def run_job(
                     enable=enable_between(t0, t1),
                 )
             )
-            if cue.bubble:
+            if cue.bubble and layout.style == "channel":
+                label = render_kuka_label(cue.bubble, brand)
+                label_path = job_dir / f"label_{fmt}_{cue.at:.2f}.png"
+                label.save(label_path, "PNG")
+                right = layout.width - 40
+                overlays.append(
+                    OverlayItem(
+                        path=label_path,
+                        x=max(20, right - label.width),
+                        y=max(20, ay - label.height + 6),
+                        enable=enable_between(t0, t1),
+                    )
+                )
+            elif cue.bubble:
                 bubble = render_speech_bubble(cue.bubble, brand)
                 bubble_path = job_dir / f"bubble_{fmt}_{cue.at:.2f}.png"
                 bubble.save(bubble_path, "PNG")
@@ -221,7 +292,7 @@ def run_job(
             )
 
         # CTA Suscribite prominente durante TODO el outro (vertical y horizontal)
-        geo = outro_overlay_geometry(fmt)
+        geo = outro_overlay_geometry(fmt, layout if layout.style == "channel" else None)
         subscribe_overlay = OverlayItem(
             path=cta_path,
             x=geo["x"],
@@ -230,7 +301,18 @@ def run_job(
         )
 
         ass_path = None
-        if cues:
+        if cues and layout.style == "channel":
+            ass_path = write_channel_ass(
+                cues,
+                job_dir / f"subs_{fmt}.ass",
+                width=layout.width,
+                height=layout.height,
+                center_y=layout.subtitle_center_y or layout.height * 3 // 4,
+                font_size=layout.subtitle_font_size,
+                font_name=SUBTITLE_FONT_NAME,
+                highlight_color=brand.yellow,
+            )
+        elif cues:
             ass_path = write_ass(
                 cues,
                 job_dir / f"subs_{fmt}.ass",
@@ -253,6 +335,10 @@ def run_job(
             main_duration=main_dur,
             outro_duration=outro_dur,
             subscribe_overlay=subscribe_overlay,
+            video_focus_y=spec.video_focus_y,
+            intro_still=stills[0],
+            outro_still=stills[1],
+            fonts_dir=FONTS_DIR if FONTS_DIR.is_dir() else None,
         )
         cmd = build_ffmpeg_command(plan)
         cmd_path = job_dir / f"ffmpeg_{fmt}.sh"
@@ -358,6 +444,22 @@ def _make_color_source(path: Path, duration: float) -> None:
         str(path),
     ]
     subprocess.run(cmd, check=True, capture_output=True)
+
+
+def _extract_frame(video: Path, at: float, out_path: Path) -> Path:
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-ss",
+        f"{at:.3f}",
+        "-i",
+        str(video),
+        "-frames:v",
+        "1",
+        str(out_path),
+    ]
+    subprocess.run(cmd, check=True, capture_output=True)
+    return out_path
 
 
 def _make_silent_audio(path: Path, duration: float) -> None:
